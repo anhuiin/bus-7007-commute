@@ -160,25 +160,41 @@ function countArrivals(trips, counts, options, target) {
   return { options: filled, best_option_id: filled[best].option_id };
 }
 
+/** server.py 의 be_at_stop */
+function beAtStop(cell) {
+  const deviation = cell.time_stdev_seconds;
+  return Math.trunc(clockMinutes(cell.time_mean) - (deviation === null ? 5 : Math.max(2, (deviation * 2) / 60)));
+}
+
+/** server.py 의 choose_stop */
+function chooseStop(cells, walks) {
+  const leave = (c) => beAtStop(c) - walks[c.station_id];
+  const sure = cells.filter((c) => c.seat_available_rate >= published.sure_seat_rate);
+  if (sure.length) return [maxBy(sure, (c) => [leave(c), c.seats_mean]), "near"];
+  return [maxBy(cells, (c) => [c.seat_available_rate, leave(c), c.seats_mean]), "full"];
+}
+
 /** server.py 의 recommend */
 function recommend(cells, settings) {
   const { good_rate, few_days } = published;
   const best = (c) => c.options.find((o) => o.option_id === c.best_option_id);
   const score = (c) => round3(c.seat_available_rate * best(c).on_time_rate);
   const enough = (c) => Math.min(c.sample_days, c.seat_days, best(c).arrival_days) >= few_days;
-  let usable = cells.filter((c) => c.seat_days && c.time_mean && best(c) && (settings.station_id ?? c.station_id) === c.station_id);
+  const { station_id: station, home_minutes: walks } = settings;
+  const allowed = station ? [station] : Object.keys(walks); // 비었으면 모든 정류소
+  let usable = cells.filter((c) => c.seat_days && c.time_mean && best(c) && (!allowed.length || allowed.includes(c.station_id)));
   if (!usable.length) return { status: "none" };
   if (usable.some(enough)) usable = usable.filter(enough);
   const good = usable.filter((c) => best(c).on_time_rate >= good_rate);
   const solid = good.filter((c) => score(c) >= good_rate);
-  const cell = solid.length ? maxBy(solid, (c) => [c.bus, score(c), c.seats_mean])
+  let cell = solid.length ? maxBy(solid, (c) => [c.bus, score(c), c.seats_mean])
     : good.length ? maxBy(good, (c) => [score(c), c.bus, c.seats_mean])
       : maxBy(usable, (c) => [best(c).on_time_rate, -clockMinutes(best(c).arrive_time_mean), c.seat_available_rate]);
-  const deviation = cell.time_stdev_seconds;
-  const beThere = Math.trunc(clockMinutes(cell.time_mean) - (deviation === null ? 5 : Math.max(2, (deviation * 2) / 60)));
-  const walk = settings.home_minutes[cell.station_id];
+  let reason = station ? "chosen" : "seats";
+  if (allowed.length && !station) [cell, reason] = chooseStop(usable.filter((c) => c.bus === cell.bus), walks);
+  const beThere = beAtStop(cell), walk = walks[cell.station_id];
   const clock = (minutes) => `${twoDigits(Math.floor(minutes / 60))}:${twoDigits(minutes % 60)}`;
-  return { status: good.length ? "good" : "hard", bus: cell.bus, station_id: cell.station_id, score: score(cell),
+  return { status: best(cell).on_time_rate >= good_rate ? "good" : "hard", bus: cell.bus, station_id: cell.station_id, reason, score: score(cell),
     on_time_rate: best(cell).on_time_rate, few_days: !enough(cell), be_at_stop: clock(beThere), leave_home: walk === undefined ? null : clock(beThere - walk) };
 }
 
@@ -205,6 +221,8 @@ const spread = (seconds) => (seconds === null ? "" : `±${Math.max(1, Math.round
 const signed = (value, plus = "+") => (value > 0 ? `${plus}${value}` : `${value}`).replace("-", "−");
 const riders = (count) => (count < 0 ? "0명 이하" : `${count}명`); // 최소 · 최대에 쓴다. 음수는 내린 사람이 더 많은 날이다
 const few = (days) => days > 0 && days < view.few_days && el("span", { className: "tag" }, "표본 적음");
+/** 빈자리가 하나도 없던 날. 비율은 소수 셋째 자리까지라 날 수로 되돌려도 어긋나지 않는다. */
+const fullDays = (cell) => `${cell.seat_days}일 중 ${Math.round(cell.seat_days * (1 - cell.seat_available_rate))}일 만석`;
 const minutesKind = (option) => (option.edited ? "직접 넣은 값" : option.estimated === false ? "확인한 값" : "어림값");
 const stationOf = (id) => view.form.stations.find((s) => s.id === id);
 const optionOf = (id) => view.form.options.find((o) => o.id === id);
@@ -293,6 +311,18 @@ function fact(label, value, note) {
   return el("div", {}, el("dt", {}, label), el("dd", {}, value, el("small", {}, note)));
 }
 
+/** 이 정류소를 고른 까닭 */
+function reasonLine(pick, cell) {
+  if (pick.reason === "chosen") return el("p", { className: "reason" }, "설정에서 직접 고른 정류소입니다.");
+  if (pick.reason === "seats") return el("a", { className: "reason", href: "#settings" }, "걷는 시간을 넣으면 집에서 가까운 정류소를 추천합니다");
+  const single = Object.keys(view.form.home_minutes).length === 1;
+  if (pick.reason === "near") {
+    return el("p", { className: "reason" }, single ? "걷는 시간을 넣은 한 곳이고, 자리가 거의 항상 있던 곳입니다." : "자리가 거의 항상 있는 곳 가운데 집에서 가장 늦게 나가도 됩니다.");
+  }
+  return el("p", { className: "alert" }, `이 정류소에서 만석인 날이 있었습니다(${fullDays(cell)}). ${single ? "걷는 시간을 넣은 곳이 여기뿐입니다."
+    : "걷는 시간을 넣은 곳에는 자리가 거의 항상 있는 곳이 없어, 빈자리가 있던 날이 가장 많은 곳을 골랐습니다."}`);
+}
+
 function homeTab() {
   const { pick } = current();
   const { data } = view.summary;
@@ -316,7 +346,8 @@ function homeTab() {
       fact("정류소에 나가 있을 시각", pick.be_at_stop, "이르게 오는 날에 대비"),
       fact(`${target}까지 도착한 날`, percent(arrival.on_time_rate), `${arrival.arrival_days}일 가운데 · ${isBest ? "가장 나은 방법" : "고른 방법"}`),
       fact("평균 빈자리", `${cell.seats_mean}석`, `가장 적은 날 ${cell.seats_min}석`),
-      fact("빈자리가 있던 날", percent(cell.seat_available_rate), `${cell.seat_days}일 가운데${cell.filled_days ? ` (채움 ${cell.filled_days})` : ""}`)),
+      fact("빈자리가 있던 날", percent(cell.seat_available_rate), `${cell.seat_available_rate < 1 ? fullDays(cell) : `${cell.seat_days}일 가운데`}${cell.filled_days ? ` (채움 ${cell.filled_days})` : ""}`)),
+    reasonLine(pick, cell),
     pick.few_days && el("p", { className: "alert" }, `표본이 ${view.few_days}일보다 적어 믿기 어렵습니다. (빈자리 ${cell.seat_days}일, 도착 ${arrival.arrival_days}일)`),
     cell.unknown_seat_days > 0 && el("p", { className: "alert" }, `빈자리를 모르는 날이 ${cell.unknown_seat_days}일 더 있습니다. 만석이었을 수 있습니다.`),
     cell.seat_available_rate < view.good_rate && el("p", { className: "alert" }, "자리가 없어 못 탈 수 있습니다."));
@@ -328,10 +359,12 @@ function homeTab() {
 
 function howText(pick) {
   const limit = percent(view.good_rate);
-  const scope = view.form.station_id ? "직접 고른 정류소에서만 고릅니다. " : "";
+  const walks = Object.keys(view.form.home_minutes).length > 0;
+  const scope = view.form.station_id ? "직접 고른 정류소에서만 고릅니다. " : walks ? "걷는 시간을 넣은 정류소에서만 고릅니다. " : "";
+  const stop = walks && !view.form.station_id ? ` 정류소는 그 버스에서 빈자리가 있던 날이 ${percent(view.sure_seat_rate)} 이상인 곳 가운데 집에서 나갈 시각이 가장 늦은 곳이고, 그런 곳이 없으면 빈자리가 있던 날의 비율이 가장 높은 곳입니다.` : "";
   return scope + (pick.status === "good"
     ? `도착 비율이 ${limit} 이상인 버스 가운데 「빈자리가 있던 비율 × 도착 비율」이 ${limit} 이상인 가장 늦은 버스를 고르고, 없으면 이 값이 가장 큰 버스를 고릅니다. 이 버스는 ${percent(pick.score)}입니다. 두 일이 서로 상관없다고 보고 곱한 어림값입니다.`
-    : `도착 비율이 ${limit} 이상인 버스가 없어, 도착 비율이 가장 높고 가장 빨리 닿는 버스를 보여 줍니다.`);
+    : `도착 비율이 ${limit} 이상인 버스가 없어, 도착 비율이 가장 높고 가장 빨리 닿는 버스를 보여 줍니다.`) + stop;
 }
 
 function routeCard(pick, cell, option, arrival) {
@@ -535,7 +568,7 @@ function renderForm() {
       el("label", { className: "field" }, "타는 정류소", el("select", { name: "station" }, el("option", { value: "" }, "자동 추천"),
         form.stations.map((s) => el("option", { value: s.id, selected: s.id === form.station_id }, s.name))))),
     el("div", { className: "card" }, el("h2", {}, "집에서 정류소까지 걷는 시간(분)"),
-      el("p", { className: "sub" }, "비워 두면 집에서 나갈 시각을 보여 주지 않습니다."),
+      el("p", { className: "sub" }, `갈 만한 정류소에만 적으세요. 적은 곳 가운데 자리가 거의 항상 있고(빈자리가 있던 날 ${percent(view.sure_seat_rate)} 이상) 집에서 가장 늦게 나가도 되는 곳을 추천합니다. 비워 둔 곳은 추천하지 않습니다. 모두 비우면 빈자리가 많은 곳을 추천합니다.`),
       form.stations.map((s) => minutesField(`home:${s.id}`, form.home_minutes[s.id], s.name))),
     el("div", { className: "card" }, el("h2", {}, "내린 뒤 목적지까지 걸리는 시간(분)"),
       form.options.map((o) => minutesField(`option:${o.id}`, o.minutes_after, o.name, o.edited ? "직접 넣은 값" : o.minutes_note))),
