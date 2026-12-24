@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>7007-1 출근 버스</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+<template id="icons">
+  <svg data-icon="home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>
+  <svg data-icon="bus" viewBox="0 0 24 24"><path d="M6 3h12a2 2 0 0 1 2 2v12H4V5a2 2 0 0 1 2-2zM4 11h16M12 5v6M6 17v3h2v-3M16 17v3h2v-3M7.5 14h.01M16.5 14h.01"/></svg>
+  <svg data-icon="flag" viewBox="0 0 24 24"><path d="M6 21V4h12l-3 4 3 4H6"/></svg>
+  <svg data-icon="check" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>
+  <svg data-icon="alert" viewBox="0 0 24 24"><path d="M12 5v9M12 18h.01"/></svg>
+</template>
+<header id="bar">
+  <span class="badge">직행좌석</span><strong>7007-1</strong><h1 id="title">홈</h1>
+  <a id="info-link" class="icon-button" href="#info" aria-label="알아 둘 것과 자료 설명">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+  </a>
+</header>
+<main>
+  <noscript>이 화면은 자바스크립트를 켜야 보입니다.</noscript>
+  <div id="alerts" role="status"></div>
+  <section id="tab-home" aria-label="홈"></section>
+  <section id="tab-line" aria-label="노선" hidden></section>
+  <section id="tab-compare" aria-label="비교" hidden></section>
+  <section id="tab-settings" aria-label="설정" hidden><form id="form" novalidate></form></section>
+</main>
+<nav id="tabs" aria-label="화면 고르기">
+  <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>홈</a>
+  <a href="#line"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="5" r="2"/><circle cx="7" cy="19" r="2"/><path d="M7 7v10M12 5h7M12 19h7M12 12h5"/></svg>노선</a>
+  <a href="#compare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>비교</a>
+  <a href="#settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>설정</a>
+</nav>
+<dialog id="info" aria-labelledby="info-title">
+  <div class="sheet-head"><h2 id="info-title">알아 둘 것</h2><button type="button" id="info-close" class="text-button">닫기</button></div>
+  <div id="info-body"></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>
