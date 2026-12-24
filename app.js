@@ -202,7 +202,8 @@ const hhmm = (minutes) => `${String(Math.floor(minutes / 60)).padStart(2, "0")}:
 const busTime = (clock) => (clock ? clock.slice(0, 5) : "-"); // 버스 시각은 내림: 늦게 나가지 않게
 const arriveMinutes = (clock) => Math.ceil(toSeconds(clock) / 60); // 도착 시각은 올림: 일러 보이지 않게
 const spread = (seconds) => (seconds === null ? "" : `±${Math.max(1, Math.round(seconds / 60))}분`);
-const signed = (value) => (value > 0 ? `+${value}` : `${value}`).replace("-", "−");
+const signed = (value, plus = "+") => (value > 0 ? `${plus}${value}` : `${value}`).replace("-", "−");
+const riders = (count) => (count < 0 ? "0명 이하" : `${count}명`); // 최소 · 최대에 쓴다. 음수는 내린 사람이 더 많은 날이다
 const few = (days) => days > 0 && days < view.few_days && el("span", { className: "tag" }, "표본 적음");
 const minutesKind = (option) => (option.edited ? "직접 넣은 값" : option.estimated === false ? "확인한 값" : "어림값");
 const stationOf = (id) => view.form.stations.find((s) => s.id === id);
@@ -370,8 +371,9 @@ function lineTab() {
       el("div", { className: "seat" }, seatLevel(cell),
         cell.seats_mean === null ? "빈자리 자료 없음" : `남은 빈자리 평균 ${cell.seats_mean}석`, few(cell.sample_days)),
       el("p", { className: "sub" }, `빈자리가 있던 날 ${percent(cell.seat_available_rate)} · ${sampleText(cell)}`),
-      el("p", { className: "sub" }, cell.net_increase_mean === null ? "늘어난 인원 자료 없음"
-        : `늘어난 인원 ${signed(cell.net_increase_mean)}명 (${cell.net_increase_days}일)`));
+      cell.net_increase_mean === null ? el("p", { className: "sub" }, "타는 인원 자료 없음")
+        : el("p", { className: "riders" }, el("b", {}, `타는 인원 평균 ${signed(cell.net_increase_mean, "")}명`),
+          el("span", {}, `최소 ${riders(cell.net_increase_min)} · 최대 ${riders(cell.net_increase_max)}`)));
   });
   const ends = cellOf(chosen.day, bus, station).options.filter((o) => o.arrival_days)
     .map((o) => ({ option: optionOf(o.option_id), arrival: o }))
@@ -385,7 +387,7 @@ function lineTab() {
     el("div", { className: "card" }, el("ol", { className: "stops", "aria-label": "정류소 순서" }, stops,
       ends.length > 0 && el("li", { className: "gap" }, "분당 쪽으로 이어집니다"), ends)),
     el("p", { className: "sub section" }, `여유 10석 이상, 보통 5석 이상, 적음은 5석 미만이거나 빈자리가 있던 날이 ${percent(view.good_rate)} 미만입니다. 빈자리는 승객이 탄 뒤에 남은 자리입니다.`),
-    el("p", { className: "sub section" }, "늘어난 인원은 「탄 사람 − 내린 사람」이라 정확히 탄 인원은 아닙니다. 「채움」은 카드 기록이 없어 앞 정류소 빈자리를 쓴 날, 「모름」은 빈자리를 알 수 없어 뺀 날입니다.")];
+    el("p", { className: "sub section" }, "「채움」은 카드 기록이 없어 앞 정류소 빈자리를 쓴 날, 「모름」은 빈자리를 알 수 없어 뺀 날입니다.")];
 }
 
 // ---------- 비교 ----------
@@ -414,6 +416,9 @@ function compareTab() {
   const known = cells.filter((c) => c.time_mean);
   const low = Math.min(...known.map((c) => reach(c, -1))) - 60, high = Math.max(...known.map((c) => reach(c, 1))) + 60;
   const at = (seconds) => ((seconds - low) / (high - low)) * 100;
+  const crowd = Math.max(1, ...cells.map((c) => c.net_increase_max ?? 0));
+  const across = (count) => (Math.max(0, count) / crowd) * 100; // 가로줄은 0명에서 시작한다
+  const negative = cells.filter((c) => c.net_increase_negative_days).map((c) => `${c.weekday} ${c.net_increase_negative_days}일`);
   return [busChips(bus, (n) => weekMean(n, station)),
     el("label", { className: "select" }, el("span", { className: "sub" }, "타는 정류소 (버스 단추의 시각은 이 정류소의 월~금 평균)"),
       el("select", { "data-key": "compare-station", onchange: (e) => { chosen.station = e.target.value; render(); } },
@@ -424,6 +429,11 @@ function compareTab() {
       (c) => c.time_mean && busTime(c.time_mean), (c) => c.sample_days),
     card("평균 빈자리", "승객이 탄 뒤에 남은 자리입니다.", (c) => bar(c.seats_mean / most), (c) => (c.seats_mean === null ? null : `${c.seats_mean}석`), (c) => c.seat_days),
     card("빈자리가 있던 날", "한 자리라도 남아 있던 날의 비율입니다.", (c) => bar(c.seat_available_rate), (c) => (c.seat_available_rate === null ? null : percent(c.seat_available_rate)), (c) => c.seat_days),
+    card("타는 인원", `점은 평균, 가로줄은 가장 적은 날부터 가장 많은 날까지입니다.${negative.length ? ` 「0명 이하」는 내린 사람이 더 많은 날이 있다는 뜻입니다(${negative.join(", ")}).` : ""}`,
+      (c) => [el("i", { className: "range", style: { left: `${across(c.net_increase_min)}%`, right: `${100 - across(c.net_increase_max)}%` } }),
+        el("i", { className: "dot", style: { left: `${across(c.net_increase_mean)}%` } })],
+      (c) => (c.net_increase_mean === null ? null : [`${signed(c.net_increase_mean, "")}명`, el("small", {}, `${riders(c.net_increase_min)}~${riders(c.net_increase_max)}`)]),
+      (c) => c.net_increase_days),
     card(`${view.form.target_arrival}까지 도착한 날`, "가장 나은 방법으로 내렸을 때, 버스에 탄 경우입니다.", (c) => bar(best(c).on_time_rate), (c) => (best(c) ? percent(best(c).on_time_rate) : null), (c) => best(c)?.arrival_days ?? 0),
     specialCards(bus, station),
     el("details", { className: "card" }, el("summary", {}, "자세한 표본 수"),
@@ -440,6 +450,7 @@ function specialCards(bus, station) {
   const option = optionOf(chosen.option ?? usual.best_option_id ?? near.best_option_id ?? view.form.options[0].id);
   const rate = (cell) => percent(cell.options.find((o) => o.option_id === option.id).on_time_rate);
   const seats = (cell) => (cell.seats_mean === null ? "-" : `${cell.seats_mean}석`);
+  const crew = (cell) => (cell.net_increase_mean === null ? "-" : `${signed(cell.net_increase_mean, "")}명`);
   const days = data.near_holiday_days;
   const season = special.seasons.find((s) => s.bus === bus && s.station_id === station);
   const outliers = special.outliers.filter((o) => o.bus === bus && o.station_id === station && o.option_id === option.id);
@@ -452,6 +463,7 @@ function specialCards(bus, station) {
       table(["", "평소", "공휴일 앞뒤"], [
         ["평균 시각", busTime(usual.time_mean), busTime(near.time_mean)],
         ["평균 빈자리", seats(usual), seats(near)],
+        ["타는 인원 평균", crew(usual), crew(near)],
         ["빈자리가 있던 날", percent(usual.seat_available_rate), percent(near.seat_available_rate)],
         [`${view.form.target_arrival}까지 도착한 날`, rate(usual), rate(near)],
         ["표본", `${usual.sample_days}일`, `${near.sample_days}일`]]),

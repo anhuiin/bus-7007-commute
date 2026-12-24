@@ -93,6 +93,7 @@ code { background: #eceef1; border-radius: 4px; padding: 1px 5px; }
 .stops .head { display: flex; justify-content: space-between; gap: 10px; }
 .stops .head > b:last-child { white-space: nowrap; }
 .stops .seat { margin: 4px 0 2px; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.riders { margin-top: 3px; display: flex; flex-wrap: wrap; gap: 0 8px; font-variant-numeric: tabular-nums; }
 .stops li.gap { color: var(--ink-2); font-size: 13px; padding-top: 2px; } .stops li.gap::after { display: none; }
 .stops li.gap::before { background: repeating-linear-gradient(var(--route) 0 5px, transparent 5px 10px); }
 
@@ -100,6 +101,7 @@ code { background: #eceef1; border-radius: 4px; padding: 1px 5px; }
 .rows { display: grid; grid-template-columns: 24px 1fr auto; gap: 10px; align-items: center; margin-top: 10px; }
 .rows > .on { font-weight: 700; }
 .rows .value { text-align: right; min-width: 52px; font-variant-numeric: tabular-nums; }
+.rows .value small { display: block; font-size: 12px; font-weight: 400; color: var(--ink-2); }
 .plot { position: relative; height: 16px; } .plot i { position: absolute; }
 .bar { left: 0; top: 0; height: 16px; background: var(--axis); border-radius: 0 4px 4px 0; }
 .range { top: 7px; height: 2px; background: var(--axis); }
