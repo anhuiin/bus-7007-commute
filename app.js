@@ -433,7 +433,7 @@ function compareTab() {
     el("details", { className: "card" }, el("summary", {}, "알아 둘 것"), noteList())];
 }
 
-/** 평균에서 뺀 공휴일 앞뒤 날, 평균에 넣어 둔 튀는 날, 휴가철 */
+/** 평균에서 뺀 공휴일 앞뒤 날, 평균에 넣어 둔 튀는 날, 계절 */
 function specialCards(bus, station) {
   const { special, data } = view.summary;
   const usual = groupOf("usual", bus, station), near = groupOf("near", bus, station);
@@ -462,9 +462,9 @@ function specialCards(bus, station) {
         el("div", { className: "parts" }, part(o, "time", "버스", o.time && busTime(o.time)), part(o, "ride", "탄 시간", o.ride_seconds === null ? null : `${Math.round(o.ride_seconds / 60)}분`),
           part(o, "arrive", "목적지", o.arrive && hhmm(arriveMinutes(o.arrive))))))) : el("p", {}, "튀는 날이 없습니다."),
       outliers.length > 0 && el("p", { className: "sub" }, "괄호는 그 요일 중앙값과의 차이이고, 굵은 글씨가 기준을 넘은 값입니다.")),
-    el("div", { className: "card" }, el("h2", {}, "휴가철"),
-      el("p", { className: "sub" }, "평소 날의 빈자리를 견줍니다. 평균에서 빼지 않았습니다."),
-      table(["", "평균 빈자리", "빈자리가 있던 날", "표본"], [["7 · 8월", season.summer], ["나머지 달", season.rest]].map(([name, s]) =>
+    el("div", { className: "card" }, el("h2", {}, "계절"),
+      el("p", { className: "sub" }, "평소 날의 빈자리를 계절로 나눠 견줍니다. 모두 평균에 들어 있습니다."),
+      table(["", "평균 빈자리", "빈자리가 있던 날", "표본"], [["겨울 (12~2월)", season.winter], ["봄 (3~5월)", season.spring], ["여름 (6~8월)", season.summer], ["가을 (9~11월)", season.autumn]].map(([name, s]) =>
         [name, seats(s), percent(s.seat_available_rate), [`${s.seat_days}일 `, few(s.seat_days)]])))];
 }
 

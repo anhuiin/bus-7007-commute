@@ -2,7 +2,7 @@
 // 화면 파일을 통째로 담아 두고 거기서 연다. 파일이 하나라도 바뀌면 build_site.py 가 VERSION 을 바꾸고,
 // 브라우저는 다음에 열 때 뒤에서 새 판을 받아 그다음부터 새 판으로 연다.
 const PREFIX = "bus-7007-";
-const VERSION = PREFIX + "60e496aae13d";
+const VERSION = PREFIX + "be7da8c7e4e1";
 const FILES = ["./", "app.js", "data.json", "icon-192.png", "icon-512.png", "manifest.webmanifest", "style.css"];
 
 self.addEventListener("install", (event) => {
